@@ -8,7 +8,7 @@ build/
 .env
 *.egg-info/
 test.*
-index.html
+/index.html
 .mcp.json
 .claude/*
 !.claude/settings.json.example

@@ -1,0 +1,1495 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="ogrep v0.12.0 — semantic code search for AI agents and humans. Hybrid fulltext/vector search, MCP-native, SQLite-backed, local or cloud embeddings. Auto-refresh for new files, background indexing, AST-aware chunking, and RRF hybrid fusion." />
+  <title>ogrep v0.12.0 — semantic code search for AI agents and humans</title>
+  <style>
+    :root{
+      --bg: #0b1020;
+      --bg2:#0f1733;
+      --card:#101a3a;
+      --text:#e7ecff;
+      --muted:#b9c2ff;
+      --dim:#8f9bda;
+      --accent:#7aa2ff;
+      --accent2:#a78bfa;
+      --accent3:#6ee7b7;
+      --border: rgba(255,255,255,.12);
+      --shadow: 0 12px 40px rgba(0,0,0,.35);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      --radius: 18px;
+    }
+    *{ box-sizing: border-box; }
+    html{ scroll-behavior: smooth; }
+    body{
+      margin:0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 20% 10%, rgba(122,162,255,.25), transparent 60%),
+        radial-gradient(900px 500px at 80% 0%, rgba(167,139,250,.22), transparent 55%),
+        radial-gradient(800px 500px at 80% 80%, rgba(122,162,255,.15), transparent 60%),
+        linear-gradient(180deg, var(--bg), var(--bg2));
+      line-height: 1.5;
+    }
+
+    a{ color: var(--text); text-decoration: none; }
+    a:hover{ text-decoration: underline; }
+    .container{ width:min(1120px, 92vw); margin:0 auto; }
+
+    /* Top nav */
+    .nav{
+      position: sticky; top:0; z-index: 50;
+      backdrop-filter: blur(10px);
+      background: rgba(11,16,32,.65);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner{
+      display:flex; align-items:center; justify-content:space-between;
+      padding: 14px 0;
+      gap: 16px;
+    }
+    .brand{
+      display:flex; align-items:center; gap: 10px;
+      font-weight: 700; letter-spacing: .2px;
+    }
+    .logo{
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, rgba(122,162,255,.95), rgba(167,139,250,.95));
+      box-shadow: 0 10px 24px rgba(122,162,255,.25);
+      border: 1px solid rgba(255,255,255,.18);
+    }
+    .nav-links{
+      display:flex; align-items:center; gap: 14px;
+      font-size: 14px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      justify-content:flex-end;
+    }
+    .pill{
+      display:inline-flex; align-items:center; gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: rgba(255,255,255,.04);
+      color: var(--muted);
+    }
+    .cta{
+      background: linear-gradient(135deg, rgba(122,162,255,.95), rgba(167,139,250,.95));
+      border: 0;
+      color: #07102a;
+      font-weight: 800;
+      box-shadow: 0 14px 30px rgba(122,162,255,.25);
+    }
+    .cta:hover{ filter: brightness(1.03); text-decoration:none; }
+
+    /* Hero */
+    .hero{
+      padding: 56px 0 28px;
+    }
+    .hero-grid{
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 920px){
+      .hero-grid{ grid-template-columns: 1fr; }
+    }
+    .kicker{
+      display:inline-flex; gap: 10px; align-items:center;
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+    .dot{
+      width: 10px; height: 10px; border-radius: 99px;
+      background: rgba(122,162,255,.95);
+      box-shadow: 0 0 0 6px rgba(122,162,255,.12);
+    }
+    h1{
+      margin: 0 0 12px;
+      font-size: clamp(34px, 4vw, 52px);
+      line-height: 1.08;
+      letter-spacing: -0.6px;
+    }
+    .lead{
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: clamp(16px, 2vw, 18px);
+      max-width: 62ch;
+    }
+    .hero-actions{
+      display:flex; gap: 10px; flex-wrap: wrap; align-items:center;
+      margin: 18px 0 12px;
+    }
+    .button{
+      display:inline-flex; align-items:center; justify-content:center;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .button:hover{ background: rgba(255,255,255,.08); text-decoration:none; }
+    .note{
+      color: var(--dim);
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    .codecard{
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(16,26,58,.55);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .codecard-head{
+      display:flex; justify-content:space-between; align-items:center;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    pre{
+      margin: 0;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: #eaf0ff;
+      white-space: pre;
+      overflow:auto;
+      background: rgba(0,0,0,.16);
+    }
+    .tag{
+      display:inline-flex;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .tag-new{
+      background: rgba(110,231,183,.15);
+      border-color: rgba(110,231,183,.3);
+      color: var(--accent3);
+    }
+
+    /* Sections */
+    section{ padding: 28px 0; }
+    .section-head{
+      display:flex; align-items:flex-end; justify-content:space-between;
+      gap: 16px; flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    h2{
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: -0.3px;
+    }
+    .sub{
+      margin: 6px 0 0;
+      color: var(--muted);
+      max-width: 70ch;
+      font-size: 15px;
+    }
+    .grid3{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .grid4{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 920px){
+      .grid3{ grid-template-columns: 1fr; }
+      .grid4{ grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 600px){
+      .grid4{ grid-template-columns: 1fr; }
+    }
+    .card{
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(16,26,58,.45);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+    .card h3{
+      margin: 0 0 8px;
+      font-size: 16px;
+      letter-spacing: -0.2px;
+    }
+    .card p{
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card-highlight{
+      border-color: rgba(110,231,183,.3);
+      background: rgba(16,26,58,.55);
+    }
+    .steps{
+      display:grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 1020px){
+      .steps{ grid-template-columns: 1fr; }
+    }
+    .step{
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.04);
+    }
+    .step .n{
+      font-weight: 900;
+      color: rgba(255,255,255,.92);
+      font-size: 12px;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .step .t{
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .step .d{
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Tables */
+    table{
+      width:100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      overflow:hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(16,26,58,.45);
+      box-shadow: var(--shadow);
+    }
+    th, td{
+      padding: 12px 12px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      font-size: 14px;
+      text-align:left;
+      vertical-align: top;
+    }
+    th{
+      color: rgba(255,255,255,.88);
+      background: rgba(255,255,255,.04);
+      font-weight: 800;
+    }
+    tr:last-child td{ border-bottom: 0; }
+    .muted{ color: var(--muted); }
+    .small{ font-size: 13px; color: var(--muted); }
+    .foot{
+      border-top: 1px solid var(--border);
+      margin-top: 26px;
+      padding: 18px 0 34px;
+      color: var(--dim);
+      font-size: 13px;
+    }
+
+    /* FAQ */
+    details{
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(16,26,58,.45);
+      box-shadow: var(--shadow);
+      padding: 14px 16px;
+    }
+    details + details{ margin-top: 10px; }
+    summary{
+      cursor: pointer;
+      font-weight: 800;
+    }
+    details p{
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Utility */
+    .row{ display:flex; gap: 12px; flex-wrap: wrap; align-items:center; }
+    .split{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 920px){
+      .split{ grid-template-columns: 1fr; }
+    }
+    code{
+      background: rgba(0,0,0,.25);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+    .highlight{
+      color: var(--accent3);
+    }
+    .github-badge{
+      display:inline-flex;
+      align-items:center;
+      gap: 6px;
+      padding: 4px 10px;
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      color: var(--muted);
+      font-size: 12px;
+      text-decoration: none;
+      margin-left: 10px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .github-badge:hover{
+      background: rgba(255,255,255,.12);
+      border-color: rgba(255,255,255,.25);
+      text-decoration: none;
+    }
+
+    /* Mobile responsive improvements */
+    @media (max-width: 768px) {
+      /* Navigation: stack and simplify */
+      .nav-inner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        padding: 12px 0;
+      }
+      .brand {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .brand .tag { display: none; } /* Hide "semantic grep" tag on mobile */
+      .nav-links {
+        justify-content: center;
+        gap: 8px;
+      }
+      .pill {
+        padding: 8px 10px;
+        font-size: 13px;
+      }
+      /* Hide less important nav links on small screens */
+      .nav-links a[href="#how"],
+      .nav-links a[href="#use"] {
+        display: none;
+      }
+
+      /* Hero adjustments */
+      .hero {
+        padding: 32px 0 20px;
+      }
+      h1 {
+        font-size: clamp(26px, 7vw, 34px);
+        line-height: 1.15;
+      }
+      .kicker {
+        flex-wrap: wrap;
+        font-size: 13px;
+        text-align: center;
+        justify-content: center;
+      }
+      .github-badge {
+        margin-left: 0;
+        margin-top: 6px;
+      }
+      .hero-actions {
+        justify-content: center;
+      }
+      .button {
+        padding: 10px 12px;
+        font-size: 13px;
+        flex: 1 1 auto;
+        min-width: 140px;
+        text-align: center;
+      }
+
+      /* Section spacing */
+      section {
+        padding: 20px 0;
+      }
+      .section-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      h2 {
+        font-size: 20px;
+      }
+      .sub {
+        font-size: 14px;
+      }
+
+      /* Cards */
+      .card {
+        padding: 14px;
+        border-radius: 14px;
+      }
+      .codecard {
+        border-radius: 14px;
+      }
+      .codecard-head {
+        padding: 10px 12px;
+        font-size: 12px;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      pre {
+        padding: 12px;
+        font-size: 11px;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      /* Tags row: better wrapping */
+      .row {
+        gap: 8px;
+      }
+      .tag {
+        padding: 5px 8px;
+        font-size: 11px;
+      }
+
+      /* Tables: horizontal scroll wrapper */
+      table {
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        border-radius: 14px;
+      }
+      th, td {
+        padding: 10px 8px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      /* Steps: already single column at 1020px, tighten padding */
+      .step {
+        padding: 12px;
+      }
+
+      /* Footer */
+      .foot {
+        padding: 14px 0 24px;
+      }
+      .foot .row {
+        flex-direction: column;
+        text-align: center;
+        gap: 8px;
+      }
+
+      /* Code inline */
+      code {
+        font-size: 11px;
+        padding: 2px 4px;
+        word-break: break-all;
+      }
+
+      /* FAQ */
+      details {
+        padding: 12px 14px;
+        border-radius: 14px;
+      }
+
+      /* Grid adjustments for 2-col on tablet */
+      .grid4 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Extra small screens */
+    @media (max-width: 480px) {
+      .container {
+        width: 94vw;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      .lead {
+        font-size: 14px;
+      }
+      .button {
+        width: 100%;
+        justify-content: center;
+      }
+      .nav-links {
+        flex-wrap: wrap;
+      }
+      .pill.cta {
+        order: -1;
+        width: 100%;
+        justify-content: center;
+      }
+      /* Hide even more nav on tiny screens */
+      .nav-links a[href="#features"] {
+        display: none;
+      }
+      /* Make tables scrollable with visual hint */
+      table::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        width: 20px;
+        background: linear-gradient(to right, transparent, var(--bg2));
+        pointer-events: none;
+      }
+      table {
+        position: relative;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="nav">
+    <div class="container">
+      <div class="nav-inner">
+        <div class="brand">
+          <div class="logo" aria-hidden="true"></div>
+          <div>ogrep</div>
+          <span class="tag">semantic code search</span>
+          <a href="https://github.com/gplv2/ogrep-marketplace" target="_blank" class="tag tag-new" style="text-decoration:none;">v0.12.0</a>
+        </div>
+        <nav class="nav-links" aria-label="Primary">
+          <a class="pill" href="#features">Features</a>
+          <a class="pill" href="#how">How it works</a>
+          <a class="pill" href="#use">Use cases</a>
+          <a class="pill" href="#install">Install</a>
+          <a class="pill" href="https://github.com/gplv2/ogrep-marketplace" target="_blank">GitHub</a>
+          <a class="pill cta" href="#get-started">Get started</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <div class="kicker">
+              <span class="dot" aria-hidden="true"></span>
+              <span>Local-first code search that finds intent, not strings</span>
+              <a href="https://github.com/gplv2/ogrep-marketplace" target="_blank" class="github-badge">
+                <svg height="16" width="16" viewBox="0 0 16 16" fill="currentColor" style="vertical-align: -3px;">
+                  <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+                </svg>
+                <span>Open Source</span>
+              </a>
+            </div>
+
+            <h1>Search code by meaning.<br/>Rebuild legacy systems with confidence.</h1>
+
+            <p class="lead">
+              ogrep is semantic code search for AI agents and humans: it chunks your repository, embeds those chunks,
+              stores them in a single local SQLite index, and retrieves the most relevant code for any question.
+              With v0.12.0, the MCP server <strong>auto-refreshes new files</strong> on every query and supports
+              optional <strong>background indexing</strong> to keep your index fresh during long coding sessions.
+              Zero-config, always up-to-date.
+            </p>
+
+            <div class="hero-actions">
+              <a class="button cta" href="#get-started">Copy the quick start</a>
+              <a class="button" href="#features">What's new in v0.12.0</a>
+              <a class="button" href="https://github.com/gplv2/ogrep-marketplace" target="_blank">View on GitHub</a>
+            </div>
+
+            <p class="note">
+              <strong>Token savings:</strong> ogrep uses embeddings for indexing + retrieval. It does not require a chat model.
+              Chat/completion tokens are only spent if you choose to have an LLM interpret the retrieved snippets.
+            </p>
+          </div>
+
+          <div class="codecard" aria-label="Quick start code sample">
+            <div class="codecard-head">
+              <span>Quick start</span>
+              <span class="muted">CLI or Claude Code Skill</span>
+            </div>
+            <pre><code># Install with AST support
+pip install "ogrep[ast]"
+
+# Index (AST chunking is now default)
+export OPENAI_API_KEY="sk-..."
+ogrep index .
+
+# Ask questions (JSON output is default)
+ogrep query "where is authentication handled?" -n 12
+ogrep query "how are API errors mapped?" -M hybrid</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>What's New in v0.12.0</h2>
+            <p class="sub">
+              MCP queries now auto-detect new files, the server can keep indexes fresh in the background, and the <code>ogrep_index</code> tool is simplified to incremental-only.
+            </p>
+          </div>
+          <div class="row">
+            <span class="tag tag-new">Auto-refresh fix</span>
+            <span class="tag tag-new">Background indexing</span>
+            <span class="tag tag-new">Simplified MCP</span>
+            <span class="tag">MCP-native</span>
+            <span class="tag">zero-config</span>
+          </div>
+        </div>
+
+        <div class="grid4">
+          <div class="card card-highlight">
+            <h3>Auto-Refresh Catches New Files</h3>
+            <p>
+              MCP queries with <code>refresh=True</code> (the default) now run a full incremental index,
+              picking up <strong>new files</strong> that were never indexed &mdash; not just modified or deleted ones.
+              No more stale results after adding code.
+            </p>
+            <div style="margin-top:10px;"><code>ogrep_query("auth")  # auto-indexes new files</code></div>
+          </div>
+
+          <div class="card card-highlight">
+            <h3>Background Refresh</h3>
+            <p>
+              Set <code>OGREP_REFRESH_INTERVAL=600</code> and the MCP server re-indexes all known repos
+              every 10 minutes in the background. Keeps your index fresh during long coding sessions
+              without any manual intervention.
+            </p>
+            <div style="margin-top:10px;"><code>OGREP_REFRESH_INTERVAL=600  # seconds</code></div>
+          </div>
+
+          <div class="card card-highlight">
+            <h3>Simplified ogrep_index</h3>
+            <p>
+              The MCP <code>ogrep_index</code> tool is now purely incremental: creates if missing, updates changed files,
+              skips unchanged. The destructive &ldquo;nuke and rebuild&rdquo; stays CLI-only (<code>ogrep reindex</code>).
+            </p>
+            <div style="margin-top:10px;"><code>ogrep_index()  # always safe, always incremental</code></div>
+          </div>
+
+          <div class="card card-highlight">
+            <h3>MCP-Native &amp; Token-Efficient</h3>
+            <p>
+              5 native tools, persistent process, warm caches. Structured dicts (200-500 tokens)
+              instead of raw CLI output (2,000+). Works with Claude Code, Gemini, or any MCP client.
+            </p>
+            <div style="margin-top:10px;"><code># ~85% fewer tokens than grep</code></div>
+          </div>
+
+          <div class="card card-highlight">
+            <h3>AST + Voyage AI</h3>
+            <p>
+              AST-aware chunking (default) + Voyage AI code-optimized embeddings.
+              Best-in-class search quality (MRR 0.717).
+            </p>
+            <div style="margin-top:10px;"><code>ogrep index . -m voyage-code-3</code></div>
+          </div>
+
+          <div class="card card-highlight">
+            <h3>Benchmark-Driven Defaults</h3>
+            <p>
+              JSON output always. No reranking for strong embeddings.
+              FlashRank only for local models. All based on real MRR benchmarks.
+            </p>
+            <div style="margin-top:10px;"><a href="#recommendations" style="color:var(--accent);">See recommendations →</a></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h3>Architecture: MCP = Data Layer, Agent = Orchestrator, Skill = Router</h3>
+          <p class="muted" style="margin-bottom:12px;">
+            Three layers work together. The skill tells Claude <em>when</em> to search. The agent decides <em>how</em> (summarize&rarr;narrow&rarr;drill). MCP tools execute the actual queries against SQLite.
+          </p>
+          <div class="codecard">
+            <pre><code>Skill (when to use ogrep)
+  &rarr; Agent (summarize &rarr; narrow &rarr; drill)
+       &rarr; ogrep_query(summarize=true)    # file-level overview
+       &rarr; ogrep_query(glob="src/*.py")    # narrow to files
+       &rarr; ogrep_chunk(ref, context=1)     # expand context
+
+Direct use (simple queries):
+  Claude &rarr; ogrep_query("where is auth?")
+  Claude &rarr; ogrep_status()</code></pre>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h3>Key Finding: Reranking Hurts Strong Embeddings</h3>
+          <p class="muted">
+            Our benchmarks show that reranking <strong>degrades</strong> results for Voyage and OpenAI embeddings (MRR drops 12-21%).
+            Only use <code>--rerank</code> with local embeddings like Nomic. High-quality embeddings are already well-calibrated.
+          </p>
+        </div>
+
+        <div class="card" style="margin-top:14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;">
+          <div>
+            <h3 style="margin:0;">Open Source on GitHub</h3>
+            <p class="muted" style="margin:6px 0 0;">
+              ogrep is MIT licensed. Star the repo, report issues, contribute, or fork it for your own use.
+            </p>
+          </div>
+          <a href="https://github.com/gplv2/ogrep-marketplace" target="_blank" class="button cta" style="text-decoration:none;">
+            <svg height="18" width="18" viewBox="0 0 16 16" fill="currentColor" style="margin-right:8px;">
+              <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+            </svg>
+            View on GitHub
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="ast">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>AST-Aware Chunking</h2>
+            <p class="sub">Now the default. Respects function, class, and method boundaries for better search accuracy.</p>
+          </div>
+          <span class="tag tag-new">Default in v0.8+</span>
+        </div>
+
+        <div class="split">
+          <div class="codecard">
+            <div class="codecard-head">
+              <span>Without AST (line-based)</span>
+              <span class="muted">use --no-ast to disable</span>
+            </div>
+            <pre><code>Lines 55-115 (one chunk):
+  - End of ClassA
+  - Start of ClassB  ← Semantic mixing!
+  - Beginning of method foo()</code></pre>
+          </div>
+          <div class="codecard">
+            <div class="codecard-head">
+              <span>With AST chunking (default)</span>
+              <span class="muted">coherent boundaries</span>
+            </div>
+            <pre><code>Chunk 1: ClassA (complete)
+Chunk 2: ClassB.foo() method
+Chunk 3: ClassB.bar() method</code></pre>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h3>Supported Languages</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <span class="tag">Python</span>
+            <span class="tag">JavaScript</span>
+            <span class="tag">TypeScript</span>
+            <span class="tag">Go</span>
+            <span class="tag">Rust</span>
+            <span class="tag">C/C++</span>
+            <span class="tag">Java</span>
+            <span class="tag">Ruby</span>
+            <span class="tag">Bash</span>
+            <span class="tag">C#</span>
+          </div>
+          <p class="muted" style="margin-top:10px;">
+            Install with <code>pip install "ogrep[ast]"</code> for core languages (Python, JS, TS, Go, Rust) or <code>pip install "ogrep[ast-all]"</code> for all.
+            Unsupported languages fall back to line-based chunking automatically.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="recommendations">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Recommended Configurations</h2>
+            <p class="sub">Based on benchmarks with 10 ground-truth queries. MRR = Mean Reciprocal Rank (higher is better).</p>
+          </div>
+        </div>
+
+        <div class="grid3">
+          <div class="card card-highlight">
+            <h3>🥇 Best Quality: Voyage AI</h3>
+            <p><strong>MRR: 0.717</strong> • Code-optimized • No reranking needed</p>
+            <div class="codecard" style="margin-top:12px;">
+              <pre><code>pip install "ogrep[ast,voyage]"
+export VOYAGE_API_KEY="pa-..."
+ogrep index . -m voyage-code-3
+ogrep query "your search"</code></pre>
+            </div>
+            <p class="small" style="margin-top:8px;">Best for production systems where search quality matters most.</p>
+          </div>
+
+          <div class="card">
+            <h3>🥈 Best Value: OpenAI</h3>
+            <p><strong>MRR: 0.700</strong> • 3x cheaper • No reranking needed</p>
+            <div class="codecard" style="margin-top:12px;">
+              <pre><code>pip install "ogrep[ast]"
+export OPENAI_API_KEY="sk-..."
+ogrep index . -m small
+ogrep query "your search"</code></pre>
+            </div>
+            <p class="small" style="margin-top:8px;">Only 2.4% quality drop vs Voyage. Great balance of cost and quality.</p>
+          </div>
+
+          <div class="card">
+            <h3>🥉 Offline/Free: Nomic + FlashRank</h3>
+            <p><strong>MRR: ~0.63</strong> • Free • Reranking helps</p>
+            <div class="codecard" style="margin-top:12px;">
+              <pre><code>pip install "ogrep[ast,rerank-light]"
+export OGREP_BASE_URL=http://localhost:1234/v1
+ogrep index . -m nomic
+ogrep query "your search" --rerank</code></pre>
+            </div>
+            <p class="small" style="margin-top:8px;">Zero API costs. Works offline. FlashRank compensates for weaker embeddings.</p>
+          </div>
+        </div>
+
+        <table aria-label="Configuration comparison" style="margin-top:14px;">
+          <thead>
+            <tr>
+              <th>Configuration</th>
+              <th>Quality</th>
+              <th>Cost</th>
+              <th>Rerank?</th>
+              <th>Best For</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Voyage + AST</strong></td>
+              <td class="highlight">MRR 0.717</td>
+              <td class="muted">$0.06/M tokens</td>
+              <td>❌ Skip</td>
+              <td class="muted">Production quality</td>
+            </tr>
+            <tr>
+              <td><strong>OpenAI + AST</strong></td>
+              <td class="highlight">MRR 0.700</td>
+              <td class="muted">$0.02/M tokens</td>
+              <td>❌ Skip</td>
+              <td class="muted">Budget-conscious</td>
+            </tr>
+            <tr>
+              <td><strong>Nomic + FlashRank</strong></td>
+              <td>MRR ~0.63</td>
+              <td class="highlight">Free</td>
+              <td class="highlight">✅ Use</td>
+              <td class="muted">Offline/privacy</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="rerank">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Reranking: When to Use It</h2>
+            <p class="sub">Reranking helps weak embeddings but hurts strong ones. Use it selectively.</p>
+          </div>
+          <span class="tag">benchmarked</span>
+        </div>
+
+        <div class="card" style="margin-bottom:14px; border-color: rgba(255,180,0,.3); background: rgba(255,180,0,.08);">
+          <h3 style="color: #ffb400;">⚠️ Don't Rerank Strong Embeddings</h3>
+          <p>
+            Our benchmarks show reranking <strong>degrades</strong> Voyage and OpenAI results by 12-21%.
+            These embeddings are already well-calibrated. Only use <code>--rerank</code> with local embeddings like Nomic.
+          </p>
+        </div>
+
+        <table aria-label="Reranking impact" style="margin-bottom:14px;">
+          <thead>
+            <tr>
+              <th>Embedding</th>
+              <th>Without Rerank</th>
+              <th>With FlashRank</th>
+              <th>Change</th>
+              <th>Recommendation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Voyage</strong></td>
+              <td class="highlight">MRR 0.717</td>
+              <td>MRR ~0.60</td>
+              <td style="color:#ff6b6b;">-16%</td>
+              <td>❌ Skip reranking</td>
+            </tr>
+            <tr>
+              <td><strong>OpenAI</strong></td>
+              <td class="highlight">MRR 0.700</td>
+              <td>MRR 0.550</td>
+              <td style="color:#ff6b6b;">-21%</td>
+              <td>❌ Skip reranking</td>
+            </tr>
+            <tr>
+              <td><strong>Nomic (local)</strong></td>
+              <td>MRR 0.545</td>
+              <td class="highlight">MRR 0.633</td>
+              <td style="color:var(--accent3);">+16%</td>
+              <td class="highlight">✅ Use reranking</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="grid3">
+          <div class="card">
+            <h3>FlashRank (Recommended)</h3>
+            <p>
+              Lightweight ONNX model (~4MB). Parallel-safe, no file locking.
+              Best balance of speed and quality for local embeddings.
+            </p>
+            <div style="margin-top:10px;"><code>pip install "ogrep[rerank-light]"</code></div>
+          </div>
+          <div class="card">
+            <h3>Voyage Reranker</h3>
+            <p>
+              Voyage AI's <code>rerank-2.5</code> model. 32K context, instruction-following.
+              Cloud API, requires <code>VOYAGE_API_KEY</code>.
+            </p>
+            <div style="margin-top:10px;"><code>--rerank-model voyage</code></div>
+          </div>
+          <div class="card">
+            <h3>sentence-transformers</h3>
+            <p>
+              Heavy PyTorch models (90-300MB). <code>bge-m3</code> is slow on CPU (~30s/query).
+              Use only with GPU acceleration.
+            </p>
+            <div style="margin-top:10px;"><code>pip install "ogrep[rerank]"</code></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="performance">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Performance & Requirements</h2>
+            <p class="sub">Reranking uses cross-encoder models that benefit from GPU acceleration. Here's what to expect.</p>
+          </div>
+        </div>
+
+        <table aria-label="Performance comparison table">
+          <thead>
+            <tr>
+              <th>Hardware</th>
+              <th>Reranking Speed</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>NVIDIA GPU (CUDA)</strong></td>
+              <td class="highlight">~10x faster</td>
+              <td class="muted">Requires CUDA 12.x drivers. Best experience.</td>
+            </tr>
+            <tr>
+              <td><strong>Apple Silicon (MPS)</strong></td>
+              <td class="highlight">~3-5x faster</td>
+              <td class="muted">Automatic on macOS 12.3+. No setup needed.</td>
+            </tr>
+            <tr>
+              <td><strong>CPU only</strong></td>
+              <td class="muted">Baseline</td>
+              <td class="muted">Works but slower. Expect 2-5 seconds per query.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="grid3" style="margin-top:14px;">
+          <div class="card">
+            <h3>Model Downloads</h3>
+            <p>
+              The reranker model (<code>bge-reranker-v2-m3</code>) is ~300MB, downloaded on first use.
+              AST parsers add ~5-15MB per language. All cached locally after first download.
+            </p>
+          </div>
+          <div class="card">
+            <h3>Check Your Hardware</h3>
+            <p>
+              Run <code>ogrep device</code> to detect GPU/CPU capabilities and get recommendations.
+              JSON output is the default; use <code>--no-json</code> for text.
+            </p>
+            <div style="margin-top:10px;"><code>ogrep device</code></div>
+          </div>
+          <div class="card">
+            <h3>CPU-Only Tips</h3>
+            <p>
+              Without GPU: use <code>--rerank-top 20</code> for faster response, or skip <code>--rerank</code>
+              entirely. Hybrid search without reranking is still very accurate and fast.
+            </p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h3>Graceful Degradation</h3>
+          <p class="muted">
+            If reranking fails (missing dependencies, GPU issues), ogrep automatically falls back to non-reranked results.
+            The JSON output includes <code>"rerank_skipped": true</code> and a <code>"suggestion"</code> field explaining why
+            and what to do. Your queries always return results—never fail due to reranking issues.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="use">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Real-world scenarios</h2>
+            <p class="sub">
+              This is where ogrep shines: legacy code archaeology, behavior reconstruction, and fast intent-level navigation.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid3">
+          <div class="card">
+            <h3>Legacy archaeology → rebuild by outcome</h3>
+            <p>
+              Instead of rewriting in place and fighting old architecture, use ogrep to extract what the system does:
+              flows, invariants, edge cases, and the real source-of-truth logic. Build a clean replacement that
+              mimics the original behavior while enabling modern development.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>Stop the grep → paste → token blackhole loop</h3>
+            <p>
+              Index once, then retrieve small, high-signal snippets. This reduces the need to shovel entire files into a chat model.
+              With local embeddings (LM Studio), indexing is fully local and cost-free; with cloud embeddings, you still avoid repeated read-everything prompts.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>Understand "meaning", not naming</h3>
+            <p>
+              Names lie in legacy repos. ogrep helps you find the intent behind code: where auth truly happens,
+              how state transitions work, where validation is enforced, or which code actually sends emails.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>How it works</h2>
+            <p class="sub">A simple pipeline: chunk, embed, store, retrieve. The MCP server runs as a persistent process &mdash; Claude calls native tools directly, the agent orchestrates multi-step workflows. In v0.12.0, queries auto-refresh the index and background indexing keeps it current.</p>
+          </div>
+          <div class="row">
+            <span class="tag">Index: SQLite</span>
+            <span class="tag">Embeddings: Voyage AI, OpenAI, or LM Studio</span>
+            <span class="tag tag-new">MCP: native tools</span>
+          </div>
+        </div>
+
+        <div class="steps">
+          <div class="step">
+            <div class="n">Step 1</div>
+            <div class="t">Index</div>
+            <div class="d">Scan repo, chunk by AST boundaries, embed, and store in local SQLite via <code>ogrep_index</code>.</div>
+          </div>
+          <div class="step">
+            <div class="n">Step 2</div>
+            <div class="t">Dispatch</div>
+            <div class="d">Claude auto-dispatches the ogrep-search agent, or calls MCP tools directly for simple queries.</div>
+          </div>
+          <div class="step">
+            <div class="n">Step 3</div>
+            <div class="t">Summarize</div>
+            <div class="d">Agent calls <code>ogrep_query(summarize=true)</code> for a cheap file-level overview.</div>
+          </div>
+          <div class="step">
+            <div class="n">Step 4</div>
+            <div class="t">Drill</div>
+            <div class="d">Narrows with <code>ogrep_query(glob=...)</code>, expands with <code>ogrep_chunk(context=1)</code>.</div>
+          </div>
+          <div class="step">
+            <div class="n">Step 5</div>
+            <div class="t">Synthesize</div>
+            <div class="d">Returns concise findings with file:line references. No raw JSON clutter.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="providers">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Embedding Providers</h2>
+            <p class="sub">Three options: Voyage AI (best quality), OpenAI (best value), or local (free/offline).</p>
+          </div>
+        </div>
+
+        <table aria-label="Embedding providers table">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Model</th>
+              <th>Quality</th>
+              <th>Cost</th>
+              <th>Setup</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Voyage AI</strong></td>
+              <td class="muted">voyage-code-3</td>
+              <td class="highlight">MRR 0.717</td>
+              <td class="muted">$0.06/M tokens</td>
+              <td class="muted">Set <code>VOYAGE_API_KEY</code></td>
+            </tr>
+            <tr>
+              <td><strong>OpenAI</strong></td>
+              <td class="muted">text-embedding-3-small</td>
+              <td class="highlight">MRR 0.700</td>
+              <td class="muted">$0.02/M tokens</td>
+              <td class="muted">Set <code>OPENAI_API_KEY</code></td>
+            </tr>
+            <tr>
+              <td><strong>LM Studio (local)</strong></td>
+              <td class="muted">nomic-embed-text-v1.5</td>
+              <td>MRR ~0.63*</td>
+              <td class="highlight">Free</td>
+              <td class="muted">Set <code>OGREP_BASE_URL</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="small" style="margin-top:8px;">*With FlashRank reranking. Without reranking: MRR ~0.55.</p>
+
+        <div class="grid3" style="margin-top:14px;">
+          <div class="codecard">
+            <div class="codecard-head">
+              <span>Voyage AI (best quality)</span>
+              <span class="muted">code-optimized</span>
+            </div>
+            <pre><code>pip install "ogrep[voyage]"
+export VOYAGE_API_KEY="pa-..."
+ogrep index . -m voyage-code-3</code></pre>
+          </div>
+
+          <div class="codecard">
+            <div class="codecard-head">
+              <span>OpenAI (best value)</span>
+              <span class="muted">3x cheaper</span>
+            </div>
+            <pre><code>export OPENAI_API_KEY="sk-..."
+ogrep index . -m small</code></pre>
+          </div>
+
+          <div class="codecard">
+            <div class="codecard-head">
+              <span>LM Studio (free/offline)</span>
+              <span class="muted">privacy first</span>
+            </div>
+            <pre><code>export OGREP_BASE_URL=http://localhost:1234/v1
+ogrep index . -m nomic</code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Install</h2>
+            <p class="sub">Use the CLI directly, or integrate as a Claude Code plugin with MCP server and agentic search.</p>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="card">
+            <h3>CLI (recommended: pip)</h3>
+            <p class="muted">Simple pip install. Add optional extras for AST and reranking.</p>
+            <div class="codecard" style="margin-top:12px;">
+              <div class="codecard-head">
+                <span>Install via pip</span>
+                <span class="muted">recommended</span>
+              </div>
+              <pre><code># Basic install
+pip install ogrep
+
+# With AST chunking (recommended)
+pip install "ogrep[ast]"
+
+# With reranking
+pip install "ogrep[rerank]"
+
+# Full install (AST + reranking)
+pip install "ogrep[ast,rerank]"</code></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Claude Code (MCP + agent)</h3>
+            <p class="muted">
+              Marketplace plugin with MCP server and dedicated search agent. Claude calls ogrep tools natively and dispatches the agent for deep exploration.
+            </p>
+            <div class="codecard" style="margin-top:12px;">
+              <div class="codecard-head">
+                <span>Claude Code</span>
+                <span class="muted">marketplace</span>
+              </div>
+              <pre><code>/plugin marketplace add gplv2/ogrep-marketplace
+/plugin install ogrep@ogrep-marketplace</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="get-started">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Get Started</h2>
+            <p class="sub">Pick your embedding provider. Index once. Query forever. AST chunking is automatic.</p>
+          </div>
+        </div>
+
+        <div class="codecard">
+          <div class="codecard-head">
+            <span>Quick start</span>
+            <span class="muted">copy/paste</span>
+          </div>
+          <pre><code># Install with AST support
+pip install "ogrep[ast]"
+
+# Choose your embedding provider:
+
+## Option A: Voyage AI (best quality, MRR 0.717)
+pip install "ogrep[voyage]"
+export VOYAGE_API_KEY="pa-..."
+ogrep index . -m voyage-code-3
+ogrep query "where is authentication handled?"
+
+## Option B: OpenAI (best value, MRR 0.700)
+export OPENAI_API_KEY="sk-..."
+ogrep index . -m small
+ogrep query "where is authentication handled?"
+
+## Option C: Local/Free (MRR ~0.63 with reranking)
+pip install "ogrep[rerank-light]"
+export OGREP_BASE_URL=http://localhost:1234/v1
+ogrep index . -m nomic
+ogrep query "where is authentication handled?" --rerank
+
+# Check index status
+ogrep status
+</code></pre>
+        </div>
+
+        <div class="card" style="margin-top:14px;">
+          <h3>JSON Output is Default</h3>
+          <p class="muted" style="margin-bottom:12px;">
+            All commands output JSON by default. Use <code>--no-json</code> for human-readable text.
+            The JSON includes confidence scoring, language detection, and search stats.
+          </p>
+          <div class="codecard">
+            <div class="codecard-head">
+              <span>JSON response example</span>
+              <span class="muted">structured for parsing</span>
+            </div>
+            <pre><code>{
+  "query": "database connections",
+  "results": [
+    {
+      "rank": 1,
+      "chunk_ref": "src/db.py:2",
+      "score": 0.72,
+      "confidence": {"level": "high", "relative_pct": 100.0},
+      "language": "python",
+      "text": "def connect_to_database(config):\n    ..."
+    }
+  ],
+  "stats": {
+    "search_mode": "hybrid",
+    "reranked": false,
+    "ast_mode": true
+  }
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="grid3" style="margin-top:14px;">
+          <div class="card">
+            <h3>Fast</h3>
+            <p>Local SQLite index. Semantic queries ~200ms. Fulltext queries ~5ms.</p>
+          </div>
+          <div class="card">
+            <h3>Accurate</h3>
+            <p>AST chunking preserves code structure. Hybrid search combines meaning + keywords.</p>
+          </div>
+          <div class="card">
+            <h3>Cost-aware</h3>
+            <p>Index once, reuse forever. Embedding tokens only. No chat model required.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>FAQ</h2>
+            <p class="sub">Short answers to the questions people ask immediately.</p>
+          </div>
+        </div>
+
+        <details>
+          <summary>What changed in v0.12.0?</summary>
+          <p>
+            MCP queries now auto-detect <strong>new files</strong> (not just modified/deleted), so the index stays current
+            without manual reindexing. A new <strong>background refresh</strong> thread can periodically re-index all known
+            repos (<code>OGREP_REFRESH_INTERVAL=600</code>). The <code>ogrep_index</code> MCP tool was simplified to
+            incremental-only &mdash; the destructive rebuild stays CLI-only (<code>ogrep reindex</code>).
+          </p>
+        </details>
+
+        <details>
+          <summary>What changed in v0.10.0?</summary>
+          <p>
+            ogrep added an <strong>MCP server</strong> with 5 native tools: <code>ogrep_query</code>,
+            <code>ogrep_chunk</code>, <code>ogrep_index</code>, <code>ogrep_status</code>, and <code>ogrep_health</code>.
+            Claude calls these directly &mdash; no shell spawning, no CLI parsing. The server runs as a
+            persistent process, keeping SQLite connections, reranking models, and tree-sitter parsers warm in memory.
+          </p>
+        </details>
+
+        <details>
+          <summary>Why MCP instead of just Bash?</summary>
+          <p>
+            Every <code>ogrep query</code> via Bash spawns a fresh Python process (~500ms startup), loads models from disk,
+            opens a new SQLite connection, and returns raw text that Claude must parse. The MCP server starts once
+            and keeps everything warm: sub-second reranking instead of 5-30s cold starts, structured data instead of
+            text parsing, and ~85% fewer tokens per search. For simple queries, Claude can call MCP tools directly
+            without even dispatching the agent.
+          </p>
+        </details>
+
+        <details>
+          <summary>Does ogrep use tokens?</summary>
+          <p>
+            ogrep uses embeddings for indexing and query retrieval. With local embeddings, there is no per-token bill.
+            With cloud embeddings, indexing costs embedding tokens (and a small amount per query). ogrep does not require a chat model;
+            chat/completion tokens are only spent if you choose to have an LLM interpret the retrieved snippets.
+          </p>
+        </details>
+
+        <details>
+          <summary>Is AST chunking automatic now?</summary>
+          <p>
+            Yes! As of v0.8, AST chunking is enabled by default when tree-sitter is installed.
+            Install with <code>pip install "ogrep[ast]"</code> and just run <code>ogrep index .</code>.
+            Use <code>--no-ast</code> to disable if needed.
+          </p>
+        </details>
+
+        <details>
+          <summary>Should I use --rerank?</summary>
+          <p>
+            <strong>Only with local embeddings like Nomic.</strong> Our benchmarks show reranking hurts Voyage and OpenAI results by 12-21%.
+            If you're using local embeddings, <code>--rerank</code> with FlashRank helps. Otherwise, skip it.
+          </p>
+        </details>
+
+        <details>
+          <summary>Which embedding model should I use?</summary>
+          <p>
+            <strong>Voyage AI</strong> (voyage-code-3) for best quality. <strong>OpenAI</strong> (text-embedding-3-small) for best value.
+            <strong>Nomic</strong> (local) for free/offline use. See the <a href="#recommendations">recommendations section</a> for benchmarks.
+          </p>
+        </details>
+
+        <details>
+          <summary>Where does the index live?</summary>
+          <p>
+            By default: <code>.ogrep/index.sqlite</code>. It is a single local file, so it is easy to keep per repo or per profile.
+          </p>
+        </details>
+
+        <details>
+          <summary>How do I get better results?</summary>
+          <p>
+            1. Use AST chunking: install <code>pip install "ogrep[ast]"</code> (enabled by default)<br/>
+            2. Use reranking with local embeddings: <code>--rerank</code> (skip for Voyage/OpenAI)<br/>
+            3. Tune chunk size: <code>ogrep tune .</code><br/>
+            4. Use fulltext mode for exact identifiers: <code>--mode fulltext</code>
+          </p>
+        </details>
+
+        <details>
+          <summary>What does the JSON hint mean?</summary>
+          <p>
+            When querying an index built without AST chunking, the JSON output includes a hint:
+            <code>"hint": "Index was built without AST chunking. For better semantic boundaries, run: ogrep reindex ."</code>.
+            This tells AI tools to suggest rebuilding the index with AST (now the default) for better results.
+          </p>
+        </details>
+      </div>
+    </section>
+
+    <div class="foot">
+      <div class="container">
+        <div class="row" style="justify-content:space-between;">
+          <div>ogrep v0.12.0 — semantic grep for codebases (local-first, SQLite-backed, MCP + agentic Claude Code integration)</div>
+          <div>
+            <a href="https://github.com/gplv2/ogrep-marketplace" target="_blank" style="color: var(--accent);">GitHub</a>
+            <span class="muted" style="margin-left:12px;">MIT License</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Small UX: highlight active section in the top nav (no dependencies).
+    (function () {
+      const links = Array.from(document.querySelectorAll('.nav a.pill')).filter(a => a.getAttribute('href')?.startsWith('#'));
+      const sections = links
+        .map(a => document.querySelector(a.getAttribute('href')))
+        .filter(Boolean);
+
+      const setActive = () => {
+        const y = window.scrollY || 0;
+        let best = null;
+        for (const s of sections) {
+          const top = s.getBoundingClientRect().top + window.scrollY - 120;
+          if (top <= y) best = s;
+        }
+        links.forEach(a => a.style.opacity = '0.85');
+        if (best) {
+          const id = '#' + best.id;
+          links.forEach(a => {
+            if (a.getAttribute('href') === id) a.style.opacity = '1';
+          });
+        }
+      };
+      window.addEventListener('scroll', setActive, { passive: true });
+      setActive();
+    })();
+  </script>
+</body>
+</html>
